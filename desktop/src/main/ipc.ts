@@ -341,7 +341,11 @@ export class AppController {
       // If host became unreachable, try probing other known interfaces
       const found = await this.findReachablePhoneWithToken(token)
       if (found && found.host !== host) {
-        await this.selectPhone(found.host)
+        host = found.host
+        await this.selectPhone(host)
+      } else {
+        this.patch({ phoneSharing: false, phoneClients: 0, phoneClientsDetail: [] })
+        return
       }
     }
 
@@ -349,7 +353,7 @@ export class AppController {
     // sharing, so it is fetched separately and its failure is non-fatal.
     if (this.state.phoneSharing) {
       try {
-        const clients = await getClients(host, token)
+        const clients = await getClients(this.state.phoneHost || host, token)
         this.patch({ phoneClientsDetail: clients })
       } catch {
         /* optional */
@@ -417,14 +421,14 @@ export class AppController {
       }
     }
 
-    // Shut down any stale tunnel before touching the system proxy again.
-    if (this.chain.listening) await this.chain.stop()
-    await this.chain.start(this.state.localPort)
-
     // From here on the proxy is engaged, so every exit path must either finish the
     // job or take the system proxy back down. Otherwise Windows would be left
     // pointing at a dead port — the classic "no internet after closing the app".
     try {
+      // Shut down any stale tunnel before touching the system proxy again.
+      if (this.chain.listening) await this.chain.stop()
+      await this.chain.start(this.state.localPort)
+
       try {
         await this.armSystemProxy()
       } catch (e) {
@@ -553,7 +557,14 @@ export class AppController {
     }
     // Turning it on mid-session must actually engage it, not just persist it.
     if (this.state.connected && !this.proxyApplied) {
-      await this.armSystemProxy()
+      try {
+        await this.armSystemProxy()
+      } catch (e) {
+        this.patch({
+          systemProxyOn: false,
+          error: `system_proxy_failed::${(e as Error).message}`
+        })
+      }
     }
   }
 

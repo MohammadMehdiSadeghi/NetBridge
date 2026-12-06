@@ -345,26 +345,28 @@ object ShareManager {
     }
 
     fun setPorts(http: Int, socks: Int, control: Int) {
-        val wasSharing = _state.value.sharing
-        val wasControl = _state.value.controlAlive
-        if (wasSharing) stopSharing()
-        if (wasControl) {
-            controlServer?.stop()
-            _state.update { it.copy(controlAlive = false) }
+        scope.launch {
+            val wasSharing = _state.value.sharing
+            val wasControl = _state.value.controlAlive
+            if (wasSharing) stopSharing()
+            if (wasControl) {
+                controlServer?.stop()
+                _state.update { it.copy(controlAlive = false) }
+            }
+            store.httpPort = http
+            store.socksPort = socks
+            store.controlPort = control
+            _state.update {
+                it.copy(httpPort = http, socksPort = socks, controlPort = control)
+            }
+            startControl()
+            // Re-register the mDNS record so the new control port is advertised.
+            nsdAdvertiser?.let {
+                it.unregister()
+                it.register(control)
+            }
+            if (wasSharing) startSharing(background = true)
         }
-        store.httpPort = http
-        store.socksPort = socks
-        store.controlPort = control
-        _state.update {
-            it.copy(httpPort = http, socksPort = socks, controlPort = control)
-        }
-        startControl()
-        // Re-register the mDNS record so the new control port is advertised.
-        nsdAdvertiser?.let {
-            it.unregister()
-            it.register(control)
-        }
-        if (wasSharing) startSharing(background = false)
     }
 
     fun recycleCode(): String {

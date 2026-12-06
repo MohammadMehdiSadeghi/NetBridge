@@ -169,7 +169,8 @@ fun SettingsScreen() {
                 val s = socksPort.toIntOrNull()
                 val c = controlPort.toIntOrNull()
                 if (h == null || s == null || c == null ||
-                    h !in 1..65535 || s !in 1..65535 || c !in 1..65535
+                    h !in 1..65535 || s !in 1..65535 || c !in 1..65535 ||
+                    h == s || s == c || h == c
                 ) {
                     Toast.makeText(context, context.getString(R.string.invalid_ports), Toast.LENGTH_SHORT).show()
                 } else {
